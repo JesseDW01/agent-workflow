@@ -41,7 +41,21 @@ if ($paths -notmatch [regex]::Escape($ExtensionsDir)) {
 }
 
 pyrevit configs routes enable
+# Default binding is 0.0.0.0 (LAN-reachable!). Bind to loopback only.
+pyrevit configs routes:host 127.0.0.1
 pyrevit configs routes
+
+# Guard against pyRevit 6.x startup crash: verbose/debug = true in pyRevit_config.ini
+# floods ScriptIO._pending at startup and races with self_destruct (NullReferenceException in ComposeEntry).
+$iniPath = Join-Path $env:APPDATA 'pyRevit\pyRevit_config.ini'
+if (Test-Path $iniPath) {
+    $ini = Get-Content $iniPath -Raw
+    if ($ini -match '(?m)^(verbose|debug)\s*=\s*true') {
+        $ini = $ini -replace '(?m)^verbose\s*=\s*true', 'verbose = false' -replace '(?m)^debug\s*=\s*true', 'debug = false'
+        [System.IO.File]::WriteAllText($iniPath, $ini)
+        Write-Host "Disabled verbose/debug console logging in $iniPath (prevents pyRevit 6.x ScriptConsole startup crash)"
+    }
+}
 Write-Host ''
 Write-Host 'Done. (Re)start Revit, then verify with:'
 Write-Host "  python `"$PSScriptRoot\revit_bridge.py`" ping"
