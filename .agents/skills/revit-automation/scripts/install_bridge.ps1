@@ -59,3 +59,7 @@ if (Test-Path $iniPath) {
 Write-Host ''
 Write-Host 'Done. (Re)start Revit, then verify with:'
 Write-Host "  python `"$PSScriptRoot\revit_bridge.py`" ping"
+Write-Host "  python `"$PSScriptRoot\revit_bridge.py`" health   # HTTP-thread health (works during dialogs)"
+Write-Host ''
+Write-Host 'Optional native MCP tools (Pi / Claude Code / OpenCode):'
+Write-Host "  python `"$PSScriptRoot\install_mcp.py`""

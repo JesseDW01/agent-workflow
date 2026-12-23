@@ -50,7 +50,7 @@ All verified in Revit 2027 (27.0.4.412) via runtime reflection probes — severa
 - Revit 2025/2026 = .NET 8; **Revit 2027 = .NET 10**. pyRevit ≥6.4 supports it (PR #3040); engine ships `pyRevitLabs.PyRevit.Runtime.2027.dll`.
 - **`System.IO.FileSystem.DriveInfo, Version=10.0.0.0` FileNotFoundException at startup** (IronPython double-fault hiding the real error): `pyrevitlib/pyrevit/framework.py` does `clr.AddReference('System.IO.FileSystem.DriveInfo')` which fails in the loader's ALC. **Fix: copy the DLL from `C:\Program Files\dotnet\shared\Microsoft.NETCore.App\<ver>\` into both `…\pyRevit-Master\bin\netcore\` and `…\bin\netcore\engines\IPY2712PR\`.** Verified working.
 - Diagnose startup failures via the **Revit journal** (`%LOCALAPPDATA%\Autodesk\Revit\Autodesk Revit 2027\Journals\journal.*.txt`): search `PyRevit` / `API_ERROR` — the "Assembly version conflict" block names the real mismatched references.
-- Enable pyRevit debug logging: CLI has no `config logging` command in 6.x — edit `%APPDATA%\pyRevit\pyRevit_config.ini`: `[core]` section with `filelogging = true`, `verbose = true`, `debug = true`. Logs land in `%APPDATA%\pyRevit\<year>\pyRevit_<year>_<pid>_runtime.log`.
+- Enable pyRevit file logging (SAFE): CLI has no `config logging` command in 6.x — edit `%APPDATA%\pyRevit\pyRevit_config.ini`: `[core]` section with `filelogging = true` ONLY. Logs land in `%APPDATA%\pyRevit\<year>\pyRevit_<year>_<pid>_runtime.log`. **Never set `verbose = true` or `debug = true`** on Revit 2027 pyRevit 6.x: they trigger the `ScriptIO`/`ScriptConsole` `DoEvents` startup crash (see `live-bridge.md` Gotchas and `scripts/install_bridge.ps1`).
 - CLI essentials: `pyrevit env`, `pyrevit attached`, `pyrevit attach master default --installed`, `pyrevit caches clear --all`, `pyrevit extensions paths add <folder>`.
 - Silent install: `pyRevit_<ver>_signed.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` (Inno Setup).
 
@@ -60,7 +60,7 @@ Folder grammar: `MyTools.extension\MyTools.tab\MyPanel.panel\My Command.pushbutt
 
 ## 6. Modal dialogs block EVERYTHING
 
-Any open pyRevit/Revit dialog (e.g. a `forms.alert` left open) freezes the revit_* MCP connection and can stall `pyrevit run` journal replay. Before scripted runs: check `Get-Process Revit` MainWindowTitle for dialog titles and have the user close them.
+Any open pyRevit/Revit dialog (e.g. a `forms.alert` left open) blocks main-thread Agent Bridge ExternalEvents (visible via `/agent/health` + failed `ping`), stalls legacy C# MCP calls, and can stall `pyrevit run` journal replay. Before scripted runs: check `Get-Process Revit` MainWindowTitle for dialog titles and have the user close them.
 
 ## 7. Parametric-by-visibility: the reliable way to make variant-rich families
 
@@ -89,7 +89,7 @@ Verified on a 7-family / 544-type IKEA cabinet generator. Fully parametric geome
 - Category enum spellings (2027): `OST_SpecialityEquipment` (British "Speciality" — `OST_SpecialtyEquipment` does NOT exist), `OST_Casework`, `OST_Furniture`, `OST_PlumbingFixtures`.
 - Template paths: `Metric Furniture.rft`, `Metric Plumbing Fixture.rft`, `Metric Specialty Equipment.rft` under `C:\ProgramData\Autodesk\RVT 2027\Family Templates\English\`.
 
-## 10. Schedulable parameters & schedules (verified 2027)
+## 9. Schedulable parameters & schedules (verified 2027)
 
 - **Regular (non-shared) family parameters are NOT schedulable in projects** — they never appear in `GetSchedulableFields()`. For schedule-visible family data you MUST use **shared parameters**: create a .txt shared-parameter file (`app.SharedParametersFilename = path` + `app.OpenSharedParameterFile()`), `Groups.Create/get_Item` → `Definitions.Create(ExternalDefinitionCreationOptions(name, SpecTypeId.Volume))`, then in each family `fm.AddParameter(extDef, DB.GroupTypeId.General, False)` and `fm.Set` per type. Replace an existing non-shared param of the same name first (`fm.RemoveParameter`) or AddParameter conflicts.
 - **Shared-definition handles go STALE across documents** — reusing one `ExternalDefinition` in a 5th consecutive family doc threw `SEHException` in `FamilyParamsUtil.addExternalParameter`. Re-open the DefinitionFile and re-fetch the definition per document.
@@ -97,7 +97,7 @@ Verified on a 7-family / 544-type IKEA cabinet generator. Fully parametric geome
 - **OneDrive gotcha**: users reorganize folders between sessions (renamed dirs, moved .rfa files) — never trust paths from an earlier session; search/verify before scripted runs ("file ... to be opened doesn't exist" while Test-Path in another shell disagrees).
 - Volume params display in project units (m³); compute in cm³ and convert to ft³ (÷28316.85) when Setting values.
 
-## 9. Materials & appearance assets (verified 2027)
+## 10. Materials & appearance assets (verified 2027)
 
 - **`ElementTransformUtils.CopyElements` project↔family is BLOCKED** ("Copying one or more elements failed" + modal error dialog in the spawned instance — the dialog then stalls the run until killed). Copy project↔project only.
 - **Asset properties are read-only outside `AppearanceAssetEditScope`** — `IsEditable()` returns False for every prop and setters throw "Asset can be edited only in an edit scope", even on duplicated assets.
